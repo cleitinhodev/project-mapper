@@ -1,0 +1,249 @@
+"""Read-only Python source index. Never import target modules."""
+import argparse
+import ast
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tokenize
+from collections import defaultdict
+
+from . import __version__
+
+SKIP = {"venv", "env", "__pycache__", "node_modules", "build", "dist",
+        "site-packages", "vendor", "secrets", "credentials", "local_settings"}
+MAX_FILE = 2_000_000
+COMMANDS = "scan tree find read refs deps impact summary stats diff".split()
+
+
+def candidates(root, warnings):
+    paths = []
+    def error(_):
+        warnings.append({"reason": "unreadable_directory"})
+
+    for base, dirs, names in os.walk(root, onerror=error):
+        folder = Path(base)
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".")
+                         and d.lower() not in SKIP and not (folder / d).is_symlink()
+                         and not (folder / d / ".git").exists())
+        for name in sorted(names):
+            path = folder / name
+            if (name.endswith(".py") and not name.startswith(".")
+                    and path.stem.lower() not in SKIP and not path.is_symlink()
+                    and path.is_file()):
+                paths.append(path.relative_to(root).as_posix())
+    for d in (root, *root.parents):
+        if (d / ".git").exists():
+            break
+        if d.is_mount():
+            return sorted(paths)
+    else:
+        return sorted(paths)
+    if paths:
+        # Ignore the index so even tracked files matching ignore rules are omitted.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        proc = subprocess.run(
+            ["git", "-c", "core.fsmonitor=false", "check-ignore", "--no-index", "-z", "--stdin"],
+            input=os.fsencode("\0".join(paths) + "\0"), cwd=root, env=env,
+            capture_output=True, timeout=30)
+        if proc.returncode not in (0, 1):
+            raise ValueError("git_ignore_failed")
+        ignored = set(os.fsdecode(proc.stdout).split("\0"))
+        paths = [p for p in paths if p not in ignored]
+    return sorted(paths)
+
+
+class Visitor(ast.NodeVisitor):
+    def __init__(self, path, package):
+        self.path = path
+        self.package = package
+        self.scope = []
+        self.symbols = []
+        self.refs = set()
+        self.imports = set()
+
+    def define(self, node, kind, name):
+        start = min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])])
+        self.symbols.append(dict(path=self.path, name=".".join(self.scope + [name]),
+                                 kind=kind, start=start, end=node.end_lineno))
+
+    def visit_ClassDef(self, node):
+        self.define(node, type(node).__name__, node.name)
+        self.scope.append(node.name)
+        self.generic_visit(node)
+        self.scope.pop()
+
+    visit_FunctionDef = visit_AsyncFunctionDef = visit_ClassDef
+
+    def visit_Name(self, node):
+        if isinstance(node.ctx, ast.Load):
+            self.refs.add((node.id, node.lineno))
+
+    def visit_Attribute(self, node):
+        if isinstance(node.ctx, ast.Load):
+            self.refs.add((node.attr, node.lineno))
+        self.generic_visit(node)
+
+    def visit_Assign(self, node):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        for target in targets:
+            if isinstance(target, ast.Name) and not self.scope:
+                self.define(node, "variable", target.id)
+        self.generic_visit(node)
+
+    visit_AnnAssign = visit_Assign
+
+    def visit_Import(self, node):
+        for item in node.names:
+            self.imports.add(item.name)
+
+    def visit_ImportFrom(self, node):
+        prefix = []
+        if node.level:
+            if node.level > len(self.package):
+                return
+            prefix = self.package[:len(self.package) + 1 - node.level]
+        if node.module:
+            prefix.append(node.module)
+        for item in node.names:
+            self.imports.add(".".join(prefix + [item.name]))
+            self.refs.add((item.name, node.lineno))
+
+
+class Index:
+    def __init__(self, root):
+        self.warnings = []
+        self.symbols = []
+        self.refs = defaultdict(list)
+        self.edges = defaultdict(set)
+        self.sources = {}
+        modules = defaultdict(set)
+        imports = {}
+        if not root.is_dir():
+            raise ValueError("invalid_root")
+        for name in candidates(root, self.warnings):
+            try:
+                with (root / name).open("rb") as stream:
+                    data = stream.read(MAX_FILE + 1)
+                if len(data) > MAX_FILE:
+                    self.warnings.append(dict(path=name, reason="too_large"))
+                    continue
+                encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
+                source = data.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
+                parts = name[:-3].split("/")
+                module = parts[:-1] if parts[-1] == "__init__" else parts
+                visit = Visitor(name, parts[:-1])
+                visit.visit(ast.parse(source))
+            except (SyntaxError, UnicodeError, LookupError, OSError, RecursionError, ValueError) as exc:
+                self.warnings.append(dict(path=name, reason=type(exc).__name__))
+                continue
+            self.sources[name] = source
+            modules[".".join(module)].add(name)
+            if module[:1] == ["src"]:
+                modules[".".join(module[1:])].add(name)
+            self.symbols.extend(visit.symbols)
+            for token, line in sorted(visit.refs):
+                self.refs[token].append(dict(path=name, line=line))
+            imports[name] = visit.imports
+        for name, targets in imports.items():
+            for target in targets:
+                while target:
+                    if target in modules:
+                        self.edges[name].update(modules[target] - {name})
+                        break
+                    target = target.rpartition(".")[0]
+
+    def query(self, cmd, q):
+        if cmd == "tree":
+            return list(self.sources)
+        if cmd == "scan":
+            return self.symbols
+        if cmd in ("stats", "summary"):
+            info = dict(files=len(self.sources), symbols=len(self.symbols),
+                        lines=sum(len(s.splitlines()) for s in self.sources.values()),
+                        edges=sum(map(len, self.edges.values())))
+            if cmd == "summary":
+                info["modules"] = list(self.sources)[:10]
+            return [info]
+        if cmd == "find":
+            return [s for s in self.symbols if q.casefold() in s["name"].casefold()]
+        if cmd == "refs":
+            return self.refs[q]
+        if cmd == "deps":
+            return [dict(path=p, imports=sorted(self.edges[p])) for p in self.sources]
+        if cmd == "impact":
+            if q not in self.sources:
+                raise ValueError("file_not_indexed")
+            reverse = defaultdict(set)
+            for path, deps in self.edges.items():
+                for dep in deps:
+                    reverse[dep].add(path)
+            seen, frontier, rows, depth = {q}, {q}, [], 0
+            while frontier:
+                depth += 1
+                frontier = {p for dep in frontier for p in reverse[dep]} - seen
+                seen.update(frontier)
+                rows.extend(dict(path=p, distance=depth) for p in sorted(frontier))
+            return rows
+        path, _, name = q.rpartition(":")
+        found = [s for s in self.symbols if s["name"] == name and (not path or s["path"] == path)]
+        if len(found) != 1:
+            raise ValueError("ambiguous_symbol" if found else "symbol_not_found")
+        s = found[0]
+        lines = self.sources[s["path"]].split("\n")
+        return [dict(s, source="\n".join(lines[s["start"] - 1:s["end"]]))]
+
+
+def compare(before, after):
+    def keys(index):
+        return {(s["path"], s["name"], s["kind"]) for s in index.symbols}
+    a, b = keys(before), keys(after)
+    return [dict(change=op, path=p, name=n, kind=k)
+            for op, items in (("removed", a-b), ("added", b-a))
+            for p, n, k in sorted(items)]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="pmap-ai", description=__doc__)
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("command", choices=COMMANDS)
+    parser.add_argument("root", type=Path, help="Python project directory")
+    parser.add_argument("query", nargs="?", help="name, path:qualified.name, path or second root")
+    parser.add_argument("--limit", type=int, default=50)
+    parser.add_argument("--offset", type=int, default=0)
+    parser.add_argument("--format", choices=["json", "text"], default="json")
+    args = parser.parse_args(argv)
+    cmd, q = args.command, args.query
+    result = dict(schema=1, version=__version__, command=cmd, rows=[], warnings=[])
+    try:
+        if (cmd in ("find", "read", "refs", "impact", "diff")) != bool(q):
+            raise ValueError("invalid_query")
+        if args.limit < 1 or args.offset < 0:
+            raise ValueError("invalid_page")
+        index = Index(args.root.resolve())
+        result["warnings"] = index.warnings
+        if cmd == "diff":
+            other = Index(Path(q).resolve())
+            result["warnings"].extend(dict(w, side="after") for w in other.warnings)
+            rows = compare(index, other)
+        else:
+            rows = index.query(cmd, q)
+        end = args.offset + args.limit
+        result.update(total=len(rows), rows=rows[args.offset:end],
+                      next_offset=end if end < len(rows) else None)
+    except (ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+        result["error"] = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
+    if args.format == "json":
+        print(json.dumps(result, separators=(",", ":")))
+    else:
+        for row in result["rows"]:
+            print(row.get("source", row) if isinstance(row, dict) else row)
+        for warning in result["warnings"]:
+            print("warning", warning, file=sys.stderr)
+        if "error" in result:
+            print(result["error"], file=sys.stderr)
+        if result.get("next_offset") is not None:
+            print("--offset", result["next_offset"], file=sys.stderr)
+    return 1 if "error" in result else 0

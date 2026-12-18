@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schema", "version", "command", "rows", "warnings"],
+  "properties": {
+    "schema": {"const": 1},
+    "version": {"type": "string"},
+    "command": {"type": "string"},
+    "rows": {"type": "array", "items": {"type": ["string", "object"]}},
+    "warnings": {"type": "array", "items": {"type": "object", "required": ["reason"]}},
+    "total": {"type": "integer", "minimum": 0},
+    "next_offset": {"type": ["integer", "null"], "minimum": 1},
+    "error": {"type": "string"}
+  },
+  "oneOf": [{"required": ["error"]}, {"required": ["total", "next_offset"]}]
+}

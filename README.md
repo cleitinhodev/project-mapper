@@ -1,0 +1,44 @@
+# Project Mapper
+
+[Português do Brasil](README.pt-BR.md) · [Agent guide](AGENTS.md) · [CLI reference](docs/cli.md) · [Machine manifest](tool.json) · [Downloads](../../releases/latest)
+
+Find the Python code worth reading before filling a context window. Project Mapper parses local files with Python's AST and returns compact JSON. It never imports the project under inspection. No API key, model, network service or third-party Python package is required.
+
+## Try a change in a tiny store
+
+Use Python 3.10+ and Git for a Git checkout. Extract the complete release ZIP or clone this repository. Run from the folder containing this README. On Windows, substitute `py -3` for `python` if necessary.
+
+Suppose the tax rate changed. Where is the price calculated and who might be affected?
+
+```sh
+python -m project_mapper summary examples/shop
+python -m project_mapper find examples/shop total
+python -m project_mapper read examples/shop pricing.py:total --format text
+python -m project_mapper impact examples/shop pricing.py
+```
+
+The first command should report three files and five symbols. The third returns only the definition on lines 4–5. The last reports the cart one import away and the app two imports away. Inspect both before changing rounding behavior.
+
+| Goal | Command after `python -m project_mapper` |
+|---|---|
+| Choose an entry point | `tree examples/shop` or `stats examples/shop` |
+| List definitions in small batches | `scan examples/shop --limit 2 --offset 0` |
+| Find possible uses | `refs examples/shop total` |
+| See local import edges | `deps examples/shop` |
+| Compare symbol inventories | `diff path/to/before path/to/after` |
+
+## Downloads and checks
+
+Choose the **ZIP** for source, tests, examples and documentation. Choose the **PYZ** for a single-file CLI. Run `python project-mapper-0.1.0.pyz summary /path/to/project` from outside the target. Compare the download's SHA-256 with the corresponding line of SHA256SUMS. Use `sha256sum FILE` on Linux or `Get-FileHash FILE` in PowerShell.
+
+```sh
+python -m unittest discover -s tests -v
+python tools/measure.py
+python tools/release.py
+```
+
+The last command builds the ZIP, PYZ, test log and checksums in dist/. The measurement compares the bytes of cli.py to the JSON returned for a known method. It excludes discovery calls and measures neither tokens nor latency. Every invocation rebuilds its index in memory.
+
+## What to trust
+
+An import edge suggests a review target. Dynamic loading, aliases and runtime behavior can change actual impact. Check warnings before relying on empty results. Filenames, identifiers and source may contain sensitive data. Keep output local until reviewed. See [coverage and limits](docs/cli.md) and the [MIT license](LICENSE).

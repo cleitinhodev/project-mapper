@@ -1,0 +1,21 @@
+{
+  "name": "project-mapper",
+  "version": "0.1.0",
+  "runtime": "Python >=3.10, git executable for Git worktrees",
+  "description": "Navigate Python definitions and estimate local import impact without importing target modules.",
+  "argv": ["python", "-m", "project_mapper"],
+  "portable_argv": ["python", "project-mapper-0.1.0.pyz"],
+  "requires_network": false,
+  "writes_target": false,
+  "response_schema": "docs/response.schema.json",
+  "guide": "AGENTS.md",
+  "test_argv": ["python", "-m", "unittest", "discover", "-s", "tests", "-v"],
+  "commands": {
+    "summary": ["ROOT"], "stats": ["ROOT"], "tree": ["ROOT"], "scan": ["ROOT"],
+    "find": ["ROOT", "SUBSTRING"], "read": ["ROOT", "PATH:QUALIFIED_NAME"],
+    "refs": ["ROOT", "IDENTIFIER"], "deps": ["ROOT"], "impact": ["ROOT", "RELATIVE_PATH"],
+    "diff": ["BEFORE_ROOT", "AFTER_ROOT"]
+  },
+  "pagination": {"limit": 50, "offset": 0, "next": "next_offset"},
+  "exit_codes": {"0": "inspect warnings", "1": "query failed", "2": "invalid CLI syntax"}
+}
