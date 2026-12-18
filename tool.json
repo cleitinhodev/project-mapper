@@ -1,10 +1,10 @@
 {
   "name": "project-mapper",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "runtime": "Python >=3.10, git executable for Git worktrees",
   "description": "Navigate Python definitions and estimate local import impact without importing target modules.",
   "argv": ["python", "-m", "project_mapper"],
-  "portable_argv": ["python", "project-mapper-0.1.0.pyz"],
+  "portable_argv": ["python", "project-mapper-0.1.1.pyz"],
   "requires_network": false,
   "writes_target": false,
   "response_schema": "docs/response.schema.json",

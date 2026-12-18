@@ -17,7 +17,7 @@ python -m project_mapper impact examples/shop pricing.py
 
 A loja fictícia tem três arquivos e cinco símbolos. A busca encontra a função total em pricing.py. O terceiro comando mostra as linhas 4 e 5. O último indica que cart.py importa o cálculo diretamente e que app.py depende dele por meio do carrinho. Se mudar o arredondamento, vale testar o fechamento da compra nos dois lugares.
 
-Para usar em outro projeto, substitua examples/shop pelo caminho da pasta, entre aspas se houver espaços. Para usar só o arquivo portátil da release, rode `python project-mapper-0.1.0.pyz summary "CAMINHO_DA_PASTA"`.
+Para usar em outro projeto, substitua examples/shop pelo caminho da pasta, entre aspas se houver espaços. Para usar só o arquivo portátil da release, rode `python project-mapper-0.1.1.pyz summary "CAMINHO_DA_PASTA"`.
 
 | Comando | Quando usar |
 |---|---|

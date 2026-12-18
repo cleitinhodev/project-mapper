@@ -1,3 +1,9 @@
+# Project Mapper 0.1.1
+
+Fix directory detection on Windows with Python 3.10 and 3.11. Use this release in place of 0.1.0 on those interpreters.
+
+Correção de compatibilidade no Windows com Python 3.10 e 3.11. Use esta versão no lugar da 0.1.0 nesses ambientes.
+
 # Project Mapper 0.1.0
 
 First Python release. Ten CLI commands cover symbol lookup, source extraction, import review and inventory comparison. JSON is the default output.

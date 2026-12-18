@@ -37,7 +37,7 @@ def candidates(root, warnings):
     for d in (root, *root.parents):
         if (d / ".git").exists():
             break
-        if d.is_mount():
+        if os.path.ismount(d):
             return sorted(paths)
     else:
         return sorted(paths)
