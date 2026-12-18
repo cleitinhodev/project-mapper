@@ -1,3 +1,9 @@
+# Project Mapper 0.3.0
+
+Use --cache-dir DIR outside the target for opt-in SQLite symbol caching. Every run hashes files and rebuilds edges.
+
+Use --cache-dir PASTA fora do projeto para reutilizar a análise dos arquivos inalterados. O banco guarda identificadores e caminhos, sem corpos das funções.
+
 # Project Mapper 0.2.0
 
 Navigate JS, JSX, TS and TSX with optional Tree-sitter grammars. Run up to 32 queries against one in-memory index with batch. Python-only analysis still uses the standard library. Install web support with `python -m pip install -r requirements-web.txt` from the complete ZIP. See examples/web and examples/queries.json.

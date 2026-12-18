@@ -1,5 +1,7 @@
 # Project Mapper
 
+Use --cache-dir DIR outside the target for opt-in SQLite symbol caching. Every run hashes files and rebuilds edges.
+
 [Português do Brasil](README.pt-BR.md) · [Agent guide](AGENTS.md) · [CLI reference](docs/cli.md) · [Machine manifest](tool.json) · [Downloads](../../releases/latest)
 
 Find the code worth reading before filling a context window. Project Mapper parses local files with Python's AST and optional Tree-sitter grammars and returns compact JSON. It never imports the project under inspection. Python-only analysis requires no third-party packages.
@@ -46,7 +48,7 @@ The first command should report three files and five symbols. The third returns 
 
 ## Downloads and checks
 
-Choose the **ZIP** for source, tests, examples and documentation. Choose the **PYZ** for a single-file CLI. Run `python project-mapper-0.2.0.pyz summary /path/to/project` from outside the target. Compare the download's SHA-256 with the corresponding line of SHA256SUMS. Use `sha256sum FILE` on Linux or `Get-FileHash FILE` in PowerShell.
+Choose the **ZIP** for source, tests, examples and documentation. Choose the **PYZ** for a single-file CLI. Run `python project-mapper-0.3.0.pyz summary /path/to/project` from outside the target. Compare the download's SHA-256 with the corresponding line of SHA256SUMS. Use `sha256sum FILE` on Linux or `Get-FileHash FILE` in PowerShell.
 
 ```sh
 python -m unittest discover -s tests -v
@@ -54,7 +56,7 @@ python tools/measure.py
 python tools/release.py
 ```
 
-The last command builds the ZIP, PYZ, test log and checksums in dist/. The measurement compares the bytes of cli.py to the JSON returned for a known method. It excludes discovery calls and measures neither tokens nor latency. Every invocation rebuilds its index in memory.
+The last command builds the ZIP, PYZ, test log and checksums in dist/. The measurement compares the bytes of cli.py to the JSON returned for a known method. It excludes discovery calls and measures neither tokens nor latency. Each invocation rebuilds the graph and can reuse cached file analyses.
 
 ## What to trust
 

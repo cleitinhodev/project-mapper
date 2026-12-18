@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import sqlite3
+from .cache import Cache
 import tokenize
 from collections import defaultdict
 
@@ -112,21 +114,44 @@ class Visitor(ast.NodeVisitor):
             self.refs.add((item.name, node.lineno))
 
 
+def parse_file(name, source, language):
+    if language == "python":
+        visit = Visitor(name, name[:-3].split("/")[:-1])
+        visit.visit(ast.parse(source))
+        return visit.symbols, visit.refs, visit.imports
+    return web.analyze(name, source)
+
+
+def file_language(name):
+    return "python" if name.endswith(".py") else "web"
+
+
 class Index:
-    def __init__(self, root, language="all"):
+    def __init__(self, root, language="all", cache_dir=None):
         self.warnings = []
         self.symbols = []
         self.refs = defaultdict(list)
         self.edges = defaultdict(set)
         self.sources = {}
+        self.cache_stats = None
+        if not root.is_dir():
+            raise ValueError("invalid_root")
+        cache = Cache(cache_dir, root, language) if cache_dir else None
+        try:
+            self.build(root, language, cache)
+            if cache:
+                self.cache_stats = cache.finish()
+        finally:
+            if cache:
+                cache.db.close()
+
+    def build(self, root, language, cache):
         web_imports = {}
         modules = defaultdict(set)
         imports = {}
-        if not root.is_dir():
-            raise ValueError("invalid_root")
         for name in candidates(root, self.warnings):
-            python = name.endswith(".py")
-            if language != "all" and python != (language == "python"):
+            lang = file_language(name)
+            if language not in ("all", lang):
                 continue
             try:
                 with (root / name).open("rb") as stream:
@@ -134,31 +159,29 @@ class Index:
                 if len(data) > MAX_FILE:
                     self.warnings.append(dict(path=name, reason="too_large"))
                     continue
-                if not python:
-                    source = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
-                    symbols, refs, web_imports[name] = web.analyze(name, source)
-                    self.sources[name] = source
-                    self.symbols.extend(symbols)
-                    for token, line in sorted(refs):
-                        self.refs[token].append(dict(path=name, line=line))
-                    continue
-                encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
+                encoding = "utf-8-sig"
+                if lang == "python":
+                    encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
                 source = data.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
-                parts = name[:-3].split("/")
-                module = parts[:-1] if parts[-1] == "__init__" else parts
-                visit = Visitor(name, parts[:-1])
-                visit.visit(ast.parse(source))
+                def parse():
+                    return parse_file(name, source, lang)
+                symbols, refs, targets = cache.load(name, data, parse) if cache else parse()
             except (web.MissingWebParser, SyntaxError, UnicodeError, LookupError, OSError, RecursionError, ValueError) as exc:
                 self.warnings.append(dict(path=name, reason=type(exc).__name__))
                 continue
             self.sources[name] = source
-            modules[".".join(module)].add(name)
-            if module[:1] == ["src"]:
-                modules[".".join(module[1:])].add(name)
-            self.symbols.extend(visit.symbols)
-            for token, line in sorted(visit.refs):
+            self.symbols.extend(symbols)
+            for token, line in sorted(refs):
                 self.refs[token].append(dict(path=name, line=line))
-            imports[name] = visit.imports
+            if lang == "python":
+                parts = name[:-3].split("/")
+                module = parts[:-1] if parts[-1] == "__init__" else parts
+                modules[".".join(module)].add(name)
+                if module[:1] == ["src"]:
+                    modules[".".join(module[1:])].add(name)
+                imports[name] = targets
+            else:
+                web_imports[name] = targets
         for name, targets in web_imports.items():
             for spec in sorted(targets):
                 dep = web.resolve(name, spec, self.sources)
@@ -252,6 +275,7 @@ def main(argv=None):
     parser.add_argument("root", type=Path, help="project directory")
     parser.add_argument("query", nargs="?", help="name, path:qualified.name, path or second root")
     parser.add_argument("--language", choices=["all", "python", "web"], default="all")
+    parser.add_argument("--cache-dir", type=Path)
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--format", choices=["json", "text"], default="json")
@@ -263,13 +287,15 @@ def main(argv=None):
             raise ValueError("invalid_query")
         if args.limit < 1 or args.offset < 0:
             raise ValueError("invalid_page")
-        index = Index(args.root.resolve(), args.language)
+        index = Index(args.root.resolve(), args.language, args.cache_dir)
         result["warnings"] = index.warnings
+        if index.cache_stats:
+            result["cache"] = index.cache_stats
         if cmd == "batch":
             rows = batch(index, sys.stdin, args.limit, args.offset)
             result.update(total=len(rows), rows=rows, next_offset=None)
         elif cmd == "diff":
-            other = Index(Path(q).resolve(), args.language)
+            other = Index(Path(q).resolve(), args.language, args.cache_dir)
             result["warnings"].extend(dict(w, side="after") for w in other.warnings)
             rows = compare(index, other)
         else:
@@ -278,7 +304,7 @@ def main(argv=None):
             end = args.offset + args.limit
             result.update(total=len(rows), rows=rows[args.offset:end],
                           next_offset=end if end < len(rows) else None)
-    except (ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
+    except (sqlite3.Error, ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         result["error"] = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
     if args.format == "json":
         print(json.dumps(result, separators=(",", ":")))

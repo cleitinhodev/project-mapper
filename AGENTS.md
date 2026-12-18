@@ -8,7 +8,7 @@ Scope every run to a user-authorized project root. Run the mapper from a trusted
 4. Use refs with a bare identifier, then impact with a file path. Verify actual call sites before editing. Run relevant authorized tests independently.
 5. Stop fetching when evidence suffices. For more rows pass next_offset to --offset with the same query and stable checkout. Limit counts rows, not bytes. Set external time and memory limits on large trees.
 
-Exit 0 can include warnings. Exit 1 carries a JSON error by default. Exit 2 is a usage error on stderr. No cache persists across commands. For a known exact string a simple search may be cheaper.
+Exit 0 can include warnings. Exit 1 carries a JSON error by default. Exit 2 is a usage error on stderr. Caching is opt-in. Keep caches outside the target. For a known exact string a simple search may be cheaper.
 
 ## Efficient mixed-project scans
 
@@ -18,4 +18,4 @@ Use `--language python` for Python-only work. For JS/TS/JSX/TSX check requiremen
 
 Use synthetic fixtures only. Keep package version, manifest, guides and release notes aligned. Run `python -m unittest discover -s tests -v` and `python tools/release.py`. Review the explicit release allowlist and extracted kit. Publish from a reviewed commit using the matching version tag or a manual release workflow dispatch.
 
-For each new version create a fresh release/vX.Y.Z branch from the verified main commit before development. Keep previous release branches and tags. Run all platform checks on the version branch before fast-forwarding main. Publish the matching vX.Y.Z tag from the tested commit. Never move a published tag.
+For each new version create a fresh release/vX.Y.Z branch from the preceding verified version before development. Keep previous release branches and tags. Run local tests at each step and dispatch one controlled validation before promoting a series to main. Publish the matching vX.Y.Z tag from the tested commit. Never move a published tag.
