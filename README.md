@@ -1,73 +1,60 @@
-# Project Mapper
+# Project Mapper 1.0
 
-Use serve ROOT for a read-only MCP stdio server after installing requirements-mcp.txt. The navigate tool cannot change the root or access notes.
+[Português](README.pt-BR.md) · [Downloads](../../releases/latest) · [Agent guide](AGENTS.md) · [CLI contract](docs/cli.md) · [Manifest](tool.json) · [Changes](CHANGELOG.md)
 
-Explicit notes outside the project. Use remember ROOT KEY --memory-dir DIR with stdin, recall ROOT [KEY] or forget ROOT KEY with the same option. No secrets.
+Find a definition, extract its source and identify local files worth reviewing. Project Mapper reads syntax trees without importing target code. Output is compact JSON by default. The CLI needs Python 3.10+ and Git inside Git worktrees. Analysis runs offline after installation.
 
-Added C, C++, Rust and Go. Resolve quoted local includes, Rust mod files and Go package directory suffixes.
+## Start with the sample store
 
-Java, Kotlin and C# use optional grammars in requirements-languages.txt. Import edges are local package and namespace hints.
-
-Try context examples/shop cart --max-bytes 1000 for ranked read targets. Budget covers compact JSON rows only.
-
-Use --cache-dir DIR outside the target for opt-in SQLite symbol caching. Every run hashes files and rebuilds edges.
-
-[Português do Brasil](README.pt-BR.md) · [Agent guide](AGENTS.md) · [CLI reference](docs/cli.md) · [Machine manifest](tool.json) · [Downloads](../../releases/latest)
-
-Find the code worth reading before filling a context window. Project Mapper parses local files with Python's AST and optional Tree-sitter grammars and returns compact JSON. It never imports the project under inspection. Python-only analysis requires no third-party packages.
-
-## JavaScript, TypeScript, JSX and TSX
-
-From the extracted kit, install the optional Tree-sitter packages once in your Python environment. Analysis then runs offline. No Node runtime or application dependencies are needed. With the PYZ, use the same interpreter and the requirements file from the matching kit.
-
-```sh
-python -m pip install -r requirements-web.txt
-python -m project_mapper read examples/web pricing.ts:total --format text
-python -m project_mapper impact examples/web pricing.ts
-python -m project_mapper batch examples/web < examples/queries.json
-```
-
-Expect Cart.tsx, index.js and App.jsx at distances 1, 2 and 3. Batch reads up to 32 requests from stdin and shares one index. In PowerShell use `Get-Content -Raw examples/queries.json | python -m project_mapper batch examples/web`. Inspect nested errors and warnings. MissingWebParser means web coverage is incomplete. Use `--language python` to intentionally restrict analysis to Python.
-
-## Versions
-
-Each release has a development branch named `release/vX.Y.Z` and a tag `vX.Y.Z`. Review an older snapshot without changing your checkout with `git worktree add --detach ../mapper-0.1.1 v0.1.1`.
-
-## Try a change in a tiny store
-
-Use Python 3.10+ and Git for a Git checkout. Extract the complete release ZIP or clone this repository. Run from the folder containing this README. On Windows, substitute `py -3` for `python` if necessary.
-
-Suppose the tax rate changed. Where is the price calculated and who might be affected?
+Extract the complete release ZIP and open a terminal beside this README. On Windows replace python with py -3 if needed. Python analysis uses the standard library.
 
 ```sh
 python -m project_mapper summary examples/shop
-python -m project_mapper find examples/shop total
+python -m project_mapper context examples/shop total --max-bytes 512
 python -m project_mapper read examples/shop pricing.py:total --format text
 python -m project_mapper impact examples/shop pricing.py
 ```
 
-The first command should report three files and five symbols. The third returns only the definition on lines 4–5. The last reports the cart one import away and the app two imports away. Inspect both before changing rounding behavior.
+You should see three files, a match at pricing.py:total and two potential consumers. Cart imports pricing directly and app depends on cart. Check both when changing tax rounding. Replace examples/shop with the root containing your packages. Run from a trusted directory outside the analyzed project.
 
-| Goal | Command after `python -m project_mapper` |
+## Choose your installation
+
+| Task | What to install |
 |---|---|
-| Choose an entry point | `tree examples/shop` or `stats examples/shop` |
-| List definitions in small batches | `scan examples/shop --limit 2 --offset 0` |
-| Find possible uses | `refs examples/shop total` |
-| See local import edges | `deps examples/shop` |
-| Compare symbol inventories | `diff path/to/before path/to/after` |
+| Python only | Extract the ZIP or run `python project-mapper-1.0.0.pyz summary ROOT` |
+| JavaScript, JSX, TypeScript and TSX | `python -m pip install -r requirements-web.txt` |
+| All parsers, including Java, Kotlin, C#, C, C++, Rust and Go | `python -m pip install -r requirements-languages.txt` |
+| Optional MCP over stdio | `python -m pip install -r requirements-mcp.txt` |
 
-## Downloads and checks
+Use the same virtual environment for installation and execution. Requirements are included in the ZIP. Optional grammars use native wheels and availability depends on the platform. Check warnings for skipped files and missing parsers.
 
-Choose the **ZIP** for source, tests, examples and documentation. Choose the **PYZ** for a single-file CLI. Run `python project-mapper-0.8.0.pyz summary /path/to/project` from outside the target. Compare the download's SHA-256 with the corresponding line of SHA256SUMS. Use `sha256sum FILE` on Linux or `Get-FileHash FILE` in PowerShell.
+## Choose the smallest query
+
+| Goal | Arguments after python -m project_mapper |
+|---|---|
+| Inspect coverage | `summary ROOT`, `stats ROOT`, `tree ROOT` |
+| Locate a definition | `context ROOT "cart pay"`, `find ROOT pay`, `scan ROOT --limit 10` |
+| Read one definition | `read ROOT path:qualified.name` |
+| Check candidate uses | `refs ROOT pay`, `deps ROOT`, `impact ROOT path` |
+| Compare symbol inventories | `diff BEFORE AFTER` |
+| Share one scan across known requests | `batch examples/web < examples/queries.json` in Bash or cmd |
+| Reuse syntax analysis across processes | `summary ROOT --cache-dir PRIVATE_DIR` |
+| Store a deliberate note from stdin | `remember ROOT key --memory-dir PRIVATE_DIR` |
+| List, retrieve or remove a note | `recall ROOT [key]` or `forget ROOT key` with the same memory option |
+| Serve one fixed project | `serve ROOT` with the [MCP configuration](docs/cli.md#local-mcp) |
+
+Cache and notes are opt-in. Use private directories outside the target. Notes are plaintext. Cache entries include paths and identifiers. Review all outputs before sharing. Static edges can miss dynamic imports or include unrelated matches. Use a sandbox for untrusted code. See [limits](docs/cli.md).
+
+## Test and reproduce
+
+Verify SHA-256 against SHA256SUMS from the same release with sha256sum or Get-FileHash. The PYZ and ZIP are built from an allowlist. tests.txt records the build run.
 
 ```sh
 python -m unittest discover -s tests -v
+python tools/benchmark.py
 python tools/measure.py
+python tools/check.py
 python tools/release.py
 ```
 
-The last command builds the ZIP, PYZ, test log and checksums in dist/. The measurement compares the bytes of cli.py to the JSON returned for a known method. It excludes discovery calls and measures neither tokens nor latency. Each invocation rebuilds the graph and can reuse cached file analyses.
-
-## What to trust
-
-An import edge suggests a review target. Dynamic loading, aliases and runtime behavior can change actual impact. Check warnings before relying on empty results. Filenames, identifiers and source may contain sensitive data. Keep output local until reviewed. See [coverage and limits](docs/cli.md) and the [MIT license](LICENSE).
+Optional suites skip if their dependencies are absent. check.py requires all adapters. benchmark.py generates 500 disposable Python files and checks reuse after three edits. measure.py compares bytes for one known method. Neither measures model tokens. Each release has a release/vX.Y.Z branch and a vX.Y.Z tag. To inspect an older tag in a separate directory use `git worktree add --detach ../mapper-old v0.2.0`. [MIT license](LICENSE).

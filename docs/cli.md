@@ -38,3 +38,32 @@ Named functions, class methods, interfaces, types, enums, arrow bindings and sim
 Relative imports, re-exports and literal require/import calls are matched against indexed paths. Resolution tries exact names, JS-to-TS source substitutions, extensions and directory index files. Package exports, tsconfig aliases, computed paths and runtime module resolution are outside coverage. Unresolved edges are omitted.
 
 `batch ROOT` consumes a JSON array of 1–32 argument arrays on stdin. Example input is in examples/queries.json. Each entry is a command with its query if required. Nested batch and diff are excluded. Limit and offset apply independently to each inner result. Outer rows retain request order. Invalid request shape fails the batch. A valid request whose symbol is missing returns a nested error while other requests continue. Inspect every row even on exit 0.
+
+## 1.0 extensions
+
+`--language` accepts all, python, web, java, kotlin, csharp, c, cpp, rust or go. Use all for mixed .h and .cpp projects. The selectors match file suffixes. Optional languages use UTF-8 and Tree-sitter. MissingLanguageParser, MissingWebParser or SyntaxError indicates skipped files. Name-based references can include declarations and unrelated matches.
+
+Java and Kotlin match explicit local package imports within a language. C# matches using directives to namespaces. C/C++ resolve quoted includes relative to the file and project root. Headers ending in .h use C. Rust follows external mod declarations. Go compares import suffixes with package directories. These are approximate edges without build configuration, generated sources, type checking or external dependency lookup. Some anonymous symbols, overloads, macros and implicit imports cannot be resolved.
+
+`context ROOT "term term"` matches all whitespace-separated terms against names and paths, preferring exact leaf names. Rows contain at and lines. Pass at to read. --max-bytes bounds the serialized compact JSON rows array only, excluding metadata and warnings. Increase it on budget_too_small. Use next_offset for more. Batch accepts context, without a byte budget. Limits range from 1 to 1000000 rows.
+
+`--cache-dir DIR` uses an external SQLite file per root and language selection. Content, mapper version, Python and parser versions invalidate entries. Hits avoid parsing, but files are still read and the graph rebuilt. Errors and removed files are pruned. Do not share the directory or use a database from an untrusted source. Remove the index database while idle to reset it. SQLite storage and notes are unencrypted.
+
+`remember ROOT KEY --memory-dir DIR` upserts 1–8192 characters from stdin. Use ASCII letters, digits, period, underscore or hyphen in keys up to 80 characters. `recall ROOT [KEY]` returns metadata or one note and `forget ROOT KEY` deletes one entry. Both require the same --memory-dir. Root identity is the resolved absolute path. Notes are never added to queries automatically. Use separate directories for different trust domains.
+
+## Local MCP
+
+Install requirements-mcp.txt and any desired grammars. Replace both example paths below with absolute paths. Configure a trusted interpreter and a stable, authorized target. This example uses the portable release. Clients may use different configuration formats.
+
+```json
+{
+  "mcpServers": {
+    "mapper": {
+      "command": "/absolute/venv/bin/python",
+      "args": ["/absolute/project-mapper-1.0.0.pyz", "serve", "/absolute/project"]
+    }
+  }
+}
+```
+
+The stdio server exposes navigate with command, query, limit (1–100) and offset. Try `{"command":"summary"}`. One fresh scan per call. No remote listener, root override, arbitrary file reads, batch, diff, notes or cache. Source snippets may still contain secrets. The fixed root is not an OS sandbox. Output contains rows, warnings, total and next_offset or an error field.

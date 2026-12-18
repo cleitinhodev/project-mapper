@@ -23,6 +23,8 @@ project_mapper/languages.py requirements-languages.txt tests/test_languages.py
 
 project_mapper/memory.py tests/test_memory.py
 project_mapper/server.py requirements-mcp.txt tests/test_mcp.py
+tools/check.py tools/publish.py tools/benchmark.py
+tests/test_stable.py
 """.split()
 
 
@@ -46,7 +48,7 @@ def build():
         add(app, "__main__.py", b"from project_mapper.cli import main\nraise SystemExit(main())\n")
     report = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
                             cwd=ROOT, capture_output=True, text=True)
-    print(report.stderr)
+    print(report.stderr, flush=True)
     report.check_returncode()
     tests = out / "tests.txt"
     tests.write_text(report.stderr, encoding="utf-8")

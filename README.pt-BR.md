@@ -1,88 +1,56 @@
-# Project Mapper em português
+# Project Mapper 1.0
 
-O comando serve PASTA abre um servidor MCP local por stdio após instalar requirements-mcp.txt. A ferramenta navigate não lê notas nem altera a pasta raiz.
+[English](README.md) · [Downloads](../../releases/latest) · [Guia de agentes](AGENTS.md) · [Referência técnica](docs/cli.md) · [Versões](CHANGELOG.md)
 
-Notas locais em texto simples ficam fora do projeto. Use remember, recall e forget com --memory-dir. Não armazene segredos.
+Use o Project Mapper para localizar uma função, ler o trecho certo e descobrir quais arquivos revisar antes de fazer uma mudança. O programa analisa a estrutura do código sem importar os módulos do projeto. Depois da instalação, funciona offline.
 
-C, C++, Rust e Go agora têm análise de símbolos e estimativas de dependência local.
+## Primeiro teste
 
-Java, Kotlin e C# usam as gramáticas opcionais de requirements-languages.txt. A análise estima dependências locais por pacote ou namespace.
-
-Use context examples/shop cart --max-bytes 1000 para obter os símbolos mais relevantes. O limite cobre apenas a lista JSON de resultados.
-
-Use --cache-dir PASTA fora do projeto para reutilizar a análise dos arquivos inalterados. O banco guarda identificadores e caminhos, sem corpos das funções.
-
-[English](README.md) · [Guia para agentes](AGENTS.md) · [Comandos](docs/cli.md) · [Downloads](../../releases/latest)
-
-Quer corrigir o preço de uma loja sem enviar todo o código para uma IA? O Project Mapper localiza a função, mostra o trecho exato e indica quais arquivos podem depender dela. Funciona offline. Ele lê a estrutura do código Python sem importar os módulos analisados.
-
-## Novidades da 0.8.0
-
-Agora você pode navegar também por JavaScript, TypeScript, JSX e TSX. O modo Python continua sem pacotes externos. Para analisar projetos web, abra a pasta do ZIP extraído e instale uma vez os analisadores opcionais no mesmo ambiente Python que usará para rodar o Mapper.
-
-```sh
-python -m pip install -r requirements-web.txt
-python -m project_mapper impact examples/web pricing.ts
-python -m project_mapper read examples/web pricing.ts:total --format text
-```
-
-A função total soma os preços. Se ela mudar, confira primeiro Cart.tsx, depois o arquivo index.js que reexporta o componente e, por último, a tela App.jsx. A ferramenta encontra esse caminho sem instalar as dependências da loja ou executar seu código.
-
-Use `--language python` ou `--language web` para restringir a busca. Por padrão, os dois grupos entram na análise. Se aparecer MissingWebParser, a análise está incompleta. Instale os pacotes acima antes de confiar no resultado. Imports com aliases de configuração e caminhos calculados podem ficar de fora.
-
-### Quatro consultas em uma leitura
-
-O comando batch aceita de 1 a 32 consultas em JSON pela entrada padrão. No PowerShell, use o exemplo abaixo.
-
-```powershell
-Get-Content -Raw examples/queries.json | python -m project_mapper batch examples/web
-```
-
-No Bash ou cmd, rode `python -m project_mapper batch examples/web < examples/queries.json`. O resultado inclui o resumo, a localização da função, o código e os arquivos que podem ser afetados. Cada resposta pode trazer seu próprio erro.
-
-### Histórico de versões
-
-Cada nova versão é desenvolvida em uma branch como `release/v0.8.0`. A tag `v0.8.0` marca o código publicado. Para consultar a versão anterior em outra pasta sem alterar sua cópia de trabalho, use `git worktree add --detach ../mapper-0.1.1 v0.1.1` em um clone com as tags disponíveis.
-
-## Primeiro teste em dois minutos
-
-Use Python 3.10 ou superior. Se estiver trabalhando dentro de um repositório Git, instale também o Git. Baixe o ZIP completo, extraia e abra o terminal na pasta deste README. No Windows, se necessário, troque `python` por `py -3`.
+Baixe o ZIP completo, extraia e abra o terminal na pasta deste guia. Use Python 3.10 ou superior e Git se estiver analisando um repositório Git. No Windows, se necessário, substitua python por py -3.
 
 ```sh
 python -m project_mapper summary examples/shop
-python -m project_mapper find examples/shop total
+python -m project_mapper context examples/shop total --max-bytes 512
 python -m project_mapper read examples/shop pricing.py:total --format text
 python -m project_mapper impact examples/shop pricing.py
 ```
 
-A loja fictícia tem três arquivos e cinco símbolos. A busca encontra a função total em pricing.py. O terceiro comando mostra as linhas 4 e 5. O último indica que cart.py importa o cálculo diretamente e que app.py depende dele por meio do carrinho. Se mudar o arredondamento, vale testar o fechamento da compra nos dois lugares.
+Imagine que você quer corrigir o arredondamento do imposto de uma loja. O resumo mostra três arquivos. A busca leva a pricing.py:total. A leitura exibe apenas a definição. O impacto aponta cart.py e depois app.py. Esses são bons candidatos para testar após a correção.
 
-Para usar em outro projeto, substitua examples/shop pelo caminho da pasta, entre aspas se houver espaços. Para usar só o arquivo portátil da release, rode `python project-mapper-0.8.0.pyz summary "CAMINHO_DA_PASTA"`.
+Substitua examples/shop pela raiz do projeto, entre aspas se houver espaços. Rode o Mapper a partir de uma pasta confiável. Para usar o arquivo portátil, execute `python project-mapper-1.0.0.pyz summary "PASTA"`.
 
-| Comando | Quando usar |
+## Linguagens e instalação
+
+| Objetivo | Instalação |
 |---|---|
-| summary / stats | Conferir o tamanho do projeto e a cobertura da leitura |
-| tree / scan | Listar caminhos ou definições com linhas inicial e final |
-| find / read | Procurar parte do nome ou extrair a definição exata |
-| refs / deps | Encontrar possíveis usos de um nome ou imports locais |
-| impact / diff | Estimar o alcance de uma mudança ou comparar nomes definidos em duas pastas |
+| Python | Biblioteca padrão |
+| JavaScript, JSX, TypeScript e TSX | `python -m pip install -r requirements-web.txt` |
+| Todas as anteriores e Java, Kotlin, C#, C, C++, Rust e Go | `python -m pip install -r requirements-languages.txt` |
+| Integração opcional com agentes por MCP | `python -m pip install -r requirements-mcp.txt` |
 
-O formato padrão é JSON. Use `--format text` para ler trechos no terminal. Use `--limit 10` para receber até dez resultados e `--offset 10` para começar no décimo primeiro.
+As listas estão no ZIP. Instale no mesmo ambiente virtual usado para executar a ferramenta. Faltou algum analisador? Consulte warnings. Use `--language python` ou `--language web` para restringir o escopo.
 
-## Como verificar
+## Como economizar consultas
 
-Confira o SHA-256 do download com `Get-FileHash NOME_DO_ARQUIVO` no PowerShell ou `sha256sum NOME_DO_ARQUIVO` no Linux. Compare com SHA256SUMS da mesma versão. Dentro do ZIP extraído, execute os comandos abaixo.
+- Use **context** para classificar resultados por nome e caminho. O limite em bytes cobre a lista JSON de resultados. Para obter o código, passe o campo at ao comando read.
+- Use **batch** para fazer até 32 consultas em uma leitura. Com os analisadores web instalados, no PowerShell execute `Get-Content -Raw examples/queries.json | python -m project_mapper batch examples/web`. No Bash ou cmd use `python -m project_mapper batch examples/web < examples/queries.json`.
+- Acrescente **--cache-dir PASTA_PRIVADA** às consultas repetidas. O programa relê os arquivos para verificar alterações, reaproveita a análise sintática e recalcula as relações. A primeira análise pode ficar mais lenta.
+- Use **scan**, **tree** e **stats** para inspecionar a estrutura. **find** busca por trecho do nome, **refs** aponta usos possíveis, **deps** lista dependências e **diff** compara símbolos adicionados ou removidos em duas pastas.
 
-```sh
-python -m unittest discover -s tests -v
-python tools/measure.py
-python tools/release.py
+## Memória e agentes
+
+Escolha uma pasta privada fora do projeto. No PowerShell, um exemplo com uma decisão fictícia seria
+
+```powershell
+"Arredondar ao fechar a compra" | python -m project_mapper remember examples/shop regra --memory-dir "$HOME/mapper-notas"
+python -m project_mapper recall examples/shop regra --memory-dir "$HOME/mapper-notas"
+python -m project_mapper forget examples/shop regra --memory-dir "$HOME/mapper-notas"
 ```
 
-O primeiro roda os testes. O segundo compara o tamanho em bytes de um arquivo com o JSON de um método já conhecido. O terceiro gera os pacotes em dist/ e registra os testes. A economia real de contexto depende do modelo e de quantas consultas você fizer.
+O comando remember substitui a nota de mesma chave. As notas ficam em texto simples e o cache contém nomes e caminhos. Evite dados pessoais e segredos. O servidor MCP usa `serve PASTA` e expõe apenas consultas de leitura. Veja o [exemplo de configuração](docs/cli.md#local-mcp).
 
-## Limites importantes
+## Verificação e limites
 
-Cada consulta analisa novamente a pasta em memória. Confira sempre o campo warnings. Um arquivo com sintaxe incompatível pode ficar de fora. A análise de referências compara nomes e pode confundir funções homônimas. O impacto considera imports locais e pode perder usos dinâmicos. O diff mostra nomes adicionados e removidos, sem comparar o corpo das funções.
+Compare o SHA-256 do download com SHA256SUMS usando Get-FileHash no PowerShell ou sha256sum no Linux. Rode `python -m unittest discover -s tests -v` para testar. Módulos opcionais ausentes podem gerar testes pulados. Use `python tools/check.py` para conferir todas as dependências e `python tools/benchmark.py` para medir o cache com 500 arquivos sintéticos.
 
-O programa ignora vários diretórios comuns, links simbólicos e arquivos acima de 2 MB. As regras do Git só se aplicam dentro de uma árvore de trabalho Git. Revise a saída antes de compartilhar. Até nomes de arquivos podem conter dados pessoais, e read pode mostrar segredos que estejam no código. Use apenas pastas autorizadas e execute a ferramenta a partir de uma pasta confiável.
+Confira warnings antes de confiar em resultados vazios. Métodos homônimos, imports dinâmicos e configurações de compilação podem produzir resultados incompletos. O diff compara nomes, caminhos e tipos de símbolos. Revise a saída antes de compartilhar trechos. Cada versão tem uma branch release/vX.Y.Z e uma tag vX.Y.Z. Para consultar a anterior em outra pasta use `git worktree add --detach ../mapper-antigo v0.2.0`.

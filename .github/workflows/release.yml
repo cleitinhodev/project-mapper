@@ -2,25 +2,30 @@ name: Publish tested kit
 on:
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: mapper-release
+  cancel-in-progress: false
 jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
   publish:
+    needs: check
+    if: startsWith(github.ref, 'refs/heads/release/v')
     runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-languages.txt -r requirements-mcp.txt
-      - run: python -m project_mapper read examples/web pricing.ts:total
-      - run: python tools/release.py
-      - run: cd dist && sha256sum -c SHA256SUMS
-      - name: Publish
+      - name: Publish reviewed release snapshots
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="v$(python -c 'from project_mapper import __version__; print(__version__)')"
-          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$GITHUB_REF_NAME" = "$tag"; fi
-          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Project Mapper $tag" --notes-file CHANGELOG.md
+        run: python tools/publish.py

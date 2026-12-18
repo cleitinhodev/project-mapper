@@ -16,7 +16,7 @@ def database(folder, root, language, kind):
     if folder.is_relative_to(root):
         raise ValueError("storage_inside_target")
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    key = hashlib.sha256(os.fsencode(root) + language.encode()).hexdigest()
+    key = hashlib.sha256(os.fsencode(root) + (b"" if kind == "notes" else b"\0") + language.encode()).hexdigest()
     path = folder / f"{kind}-{key}.sqlite3"
     if path.is_symlink():
         raise ValueError("storage_symlink")

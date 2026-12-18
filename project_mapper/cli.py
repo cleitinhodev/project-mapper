@@ -30,12 +30,13 @@ def candidates(root, warnings):
         folder = Path(base)
         dirs[:] = sorted(d for d in dirs if not d.startswith(".")
                          and d.lower() not in SKIP and not (folder / d).is_symlink()
+                         and not getattr(os.path, "isjunction", lambda path: False)(folder / d)
                          and not (folder / d / ".git").exists())
         for name in sorted(names):
             path = folder / name
             if (name.endswith((".py", *web.EXTENSIONS, *languages.SUFFIX)) and not name.startswith(".")
                     and path.stem.lower() not in SKIP and not path.is_symlink()
-                    and path.is_file()):
+                    and path.is_file() and path.resolve().is_relative_to(root.resolve())):
                 paths.append(path.relative_to(root).as_posix())
     for d in (root, *root.parents):
         if (d / ".git").exists():
@@ -324,10 +325,10 @@ def main(argv=None):
         else:
             if (cmd in ("context", "find", "read", "refs", "impact", "diff")) != bool(q):
                 raise ValueError("invalid_query")
-            if args.limit < 1 or args.offset < 0:
-                raise ValueError("invalid_page")
             if args.max_bytes is not None and (cmd != "context" or args.max_bytes < 2):
                 raise ValueError("invalid_budget")
+            if cmd == "diff" and args.cache_dir and args.cache_dir.expanduser().resolve().is_relative_to(Path(q).resolve()):
+                raise ValueError("storage_inside_target")
             index = Index(args.root.resolve(), args.language, args.cache_dir)
             result["warnings"] = index.warnings
             if index.cache_stats:

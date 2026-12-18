@@ -92,6 +92,10 @@ def connect(imports, edges, symbols):
     for item in symbols:
         names[item["path"]].add(item["name"].split(".")[0])
     providers = defaultdict(set)
+    go_dirs = defaultdict(set)
+    for file in imports:
+        if file.endswith(".go") and not file.endswith("_test.go") and posixpath.dirname(file):
+            go_dirs[posixpath.dirname(file)].add(file)
     for path, targets in imports.items():
         lang = SUFFIX[PurePosixPath(path).suffix]
         for target in targets:
@@ -117,10 +121,8 @@ def connect(imports, edges, symbols):
                 edges[path].update({prefix + ".rs", prefix + "/mod.rs"}.intersection(imports))
             elif target.startswith("go:"):
                 package = target[3:]
-                for file in imports:
-                    directory = posixpath.dirname(file)
-                    if directory and file.endswith(".go") and not file.endswith("_test.go") and file != path:
-                        if package == directory or package.endswith("/" + directory):
-                            edges[path].add(file)
+                while package:
+                    edges[path].update(go_dirs.get(package, set()) - {path})
+                    package = package.partition("/")[2]
             elif target.startswith("uses:"):
                 edges[path].update(providers[lang, target[5:]] - {path})

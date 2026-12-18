@@ -1,3 +1,9 @@
+# Project Mapper 1.0.0
+
+Stable CLI with 12 language and syntax targets, optional incremental indexing, compact queries, local notes and a read-only MCP server. Download the complete ZIP for tests, examples and optional dependency lists.
+
+Versão estável com 12 linguagens e variantes, cache incremental opcional, busca compacta, notas e servidor MCP. O ZIP completo inclui os testes, exemplos e listas de dependências opcionais.
+
 # Project Mapper 0.8.0
 
 Use serve ROOT for a read-only MCP stdio server after installing requirements-mcp.txt. The navigate tool cannot change the root or access notes.
