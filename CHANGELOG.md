@@ -1,3 +1,9 @@
+# Project Mapper 0.4.0
+
+Try context examples/shop cart --max-bytes 1000 for ranked read targets. Budget covers compact JSON rows only.
+
+Use context examples/shop cart --max-bytes 1000 para obter os símbolos mais relevantes. O limite cobre apenas a lista JSON de resultados.
+
 # Project Mapper 0.3.0
 
 Use --cache-dir DIR outside the target for opt-in SQLite symbol caching. Every run hashes files and rebuilds edges.

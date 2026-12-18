@@ -18,6 +18,7 @@ project_mapper/__main__.py project_mapper/__init__.py project_mapper/cli.py
 project_mapper/web.py requirements-web.txt tests/test_web.py examples/queries.json
 examples/web/pricing.ts examples/web/Cart.tsx examples/web/index.js examples/web/App.jsx
 project_mapper/cache.py tests/test_cache.py
+tests/test_context.py
 """.split()
 
 

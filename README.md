@@ -1,5 +1,7 @@
 # Project Mapper
 
+Try context examples/shop cart --max-bytes 1000 for ranked read targets. Budget covers compact JSON rows only.
+
 Use --cache-dir DIR outside the target for opt-in SQLite symbol caching. Every run hashes files and rebuilds edges.
 
 [Português do Brasil](README.pt-BR.md) · [Agent guide](AGENTS.md) · [CLI reference](docs/cli.md) · [Machine manifest](tool.json) · [Downloads](../../releases/latest)
@@ -48,7 +50,7 @@ The first command should report three files and five symbols. The third returns 
 
 ## Downloads and checks
 
-Choose the **ZIP** for source, tests, examples and documentation. Choose the **PYZ** for a single-file CLI. Run `python project-mapper-0.3.0.pyz summary /path/to/project` from outside the target. Compare the download's SHA-256 with the corresponding line of SHA256SUMS. Use `sha256sum FILE` on Linux or `Get-FileHash FILE` in PowerShell.
+Choose the **ZIP** for source, tests, examples and documentation. Choose the **PYZ** for a single-file CLI. Run `python project-mapper-0.4.0.pyz summary /path/to/project` from outside the target. Compare the download's SHA-256 with the corresponding line of SHA256SUMS. Use `sha256sum FILE` on Linux or `Get-FileHash FILE` in PowerShell.
 
 ```sh
 python -m unittest discover -s tests -v

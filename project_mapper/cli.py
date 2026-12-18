@@ -17,7 +17,7 @@ from . import __version__, web
 SKIP = {"venv", "env", "__pycache__", "node_modules", "build", "dist",
         "site-packages", "vendor", "secrets", "credentials", "local_settings"}
 MAX_FILE = 2_000_000
-COMMANDS = "scan tree find read refs deps impact summary stats diff batch".split()
+COMMANDS = "scan tree find read refs deps impact summary stats diff batch context".split()
 
 
 def candidates(root, warnings):
@@ -195,6 +195,22 @@ class Index:
                         break
                     target = target.rpartition(".")[0]
 
+    def context(self, query):
+        """Rank matches by symbol and path without copying source into output."""
+        terms = query.casefold().split()
+        if not terms:
+            raise ValueError("invalid_query")
+        ranked = []
+        for symbol in self.symbols:
+            name = symbol["name"].casefold()
+            path = symbol["path"].casefold()
+            if not all(term in name or term in path for term in terms):
+                continue
+            score = sum(8 if name.split(".")[-1] == t else 4 if t in name else 1 for t in terms)
+            ranked.append((-score, symbol["path"], symbol["start"], symbol["name"], symbol["end"]))
+        return [dict(at=f"{path}:{name}", lines=[start, end])
+                for _, path, start, name, end in sorted(ranked)]
+
     def query(self, cmd, q):
         if cmd == "tree":
             return list(self.sources)
@@ -207,6 +223,8 @@ class Index:
             if cmd == "summary":
                 info["modules"] = list(self.sources)[:10]
             return [info]
+        if cmd == "context":
+            return self.context(q)
         if cmd == "find":
             return [s for s in self.symbols if q.casefold() in s["name"].casefold()]
         if cmd == "refs":
@@ -255,7 +273,7 @@ def batch(index, stream, limit, offset):
         if (not isinstance(item, list) or not 1 <= len(item) <= 2
                 or not all(isinstance(arg, str) and arg for arg in item)
                 or item[0] not in COMMANDS or item[0] in ("batch", "diff")
-                or (len(item) == 2) != (item[0] in ("find", "read", "refs", "impact"))):
+                or (len(item) == 2) != (item[0] in ("context", "find", "read", "refs", "impact"))):
             raise ValueError("invalid_batch")
         row = dict(command=item[0], rows=[])
         try:
@@ -276,6 +294,7 @@ def main(argv=None):
     parser.add_argument("query", nargs="?", help="name, path:qualified.name, path or second root")
     parser.add_argument("--language", choices=["all", "python", "web"], default="all")
     parser.add_argument("--cache-dir", type=Path)
+    parser.add_argument("--max-bytes", type=int, help="context rows JSON budget")
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--format", choices=["json", "text"], default="json")
@@ -283,10 +302,12 @@ def main(argv=None):
     cmd, q = args.command, args.query
     result = dict(schema=1, version=__version__, command=cmd, rows=[], warnings=[])
     try:
-        if (cmd in ("find", "read", "refs", "impact", "diff")) != bool(q):
+        if (cmd in ("context", "find", "read", "refs", "impact", "diff")) != bool(q):
             raise ValueError("invalid_query")
         if args.limit < 1 or args.offset < 0:
             raise ValueError("invalid_page")
+        if args.max_bytes is not None and (cmd != "context" or args.max_bytes < 2):
+            raise ValueError("invalid_budget")
         index = Index(args.root.resolve(), args.language, args.cache_dir)
         result["warnings"] = index.warnings
         if index.cache_stats:
@@ -302,6 +323,16 @@ def main(argv=None):
             rows = index.query(cmd, q)
         if cmd != "batch":
             end = args.offset + args.limit
+            if args.max_bytes:
+                size = 2
+                end = args.offset
+                for row in rows[args.offset:args.offset + args.limit]:
+                    size += len(json.dumps(row, separators=(",", ":"))) + int(end > args.offset)
+                    if size > args.max_bytes:
+                        if end == args.offset:
+                            raise ValueError("budget_too_small")
+                        break
+                    end += 1
             result.update(total=len(rows), rows=rows[args.offset:end],
                           next_offset=end if end < len(rows) else None)
     except (sqlite3.Error, ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
