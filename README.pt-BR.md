@@ -1,5 +1,7 @@
 # Project Mapper em português
 
+C, C++, Rust e Go agora têm análise de símbolos e estimativas de dependência local.
+
 Java, Kotlin e C# usam as gramáticas opcionais de requirements-languages.txt. A análise estima dependências locais por pacote ou namespace.
 
 Use context examples/shop cart --max-bytes 1000 para obter os símbolos mais relevantes. O limite cobre apenas a lista JSON de resultados.
@@ -10,7 +12,7 @@ Use --cache-dir PASTA fora do projeto para reutilizar a análise dos arquivos in
 
 Quer corrigir o preço de uma loja sem enviar todo o código para uma IA? O Project Mapper localiza a função, mostra o trecho exato e indica quais arquivos podem depender dela. Funciona offline. Ele lê a estrutura do código Python sem importar os módulos analisados.
 
-## Novidades da 0.5.0
+## Novidades da 0.6.0
 
 Agora você pode navegar também por JavaScript, TypeScript, JSX e TSX. O modo Python continua sem pacotes externos. Para analisar projetos web, abra a pasta do ZIP extraído e instale uma vez os analisadores opcionais no mesmo ambiente Python que usará para rodar o Mapper.
 
@@ -36,7 +38,7 @@ No Bash ou cmd, rode `python -m project_mapper batch examples/web < examples/que
 
 ### Histórico de versões
 
-Cada nova versão é desenvolvida em uma branch como `release/v0.5.0`. A tag `v0.5.0` marca o código publicado. Para consultar a versão anterior em outra pasta sem alterar sua cópia de trabalho, use `git worktree add --detach ../mapper-0.1.1 v0.1.1` em um clone com as tags disponíveis.
+Cada nova versão é desenvolvida em uma branch como `release/v0.6.0`. A tag `v0.6.0` marca o código publicado. Para consultar a versão anterior em outra pasta sem alterar sua cópia de trabalho, use `git worktree add --detach ../mapper-0.1.1 v0.1.1` em um clone com as tags disponíveis.
 
 ## Primeiro teste em dois minutos
 
@@ -51,7 +53,7 @@ python -m project_mapper impact examples/shop pricing.py
 
 A loja fictícia tem três arquivos e cinco símbolos. A busca encontra a função total em pricing.py. O terceiro comando mostra as linhas 4 e 5. O último indica que cart.py importa o cálculo diretamente e que app.py depende dele por meio do carrinho. Se mudar o arredondamento, vale testar o fechamento da compra nos dois lugares.
 
-Para usar em outro projeto, substitua examples/shop pelo caminho da pasta, entre aspas se houver espaços. Para usar só o arquivo portátil da release, rode `python project-mapper-0.5.0.pyz summary "CAMINHO_DA_PASTA"`.
+Para usar em outro projeto, substitua examples/shop pelo caminho da pasta, entre aspas se houver espaços. Para usar só o arquivo portátil da release, rode `python project-mapper-0.6.0.pyz summary "CAMINHO_DA_PASTA"`.
 
 | Comando | Quando usar |
 |---|---|

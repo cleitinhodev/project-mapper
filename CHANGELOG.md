@@ -1,3 +1,9 @@
+# Project Mapper 0.6.0
+
+Added C, C++, Rust and Go. Resolve quoted local includes, Rust mod files and Go package directory suffixes.
+
+C, C++, Rust e Go agora têm análise de símbolos e estimativas de dependência local.
+
 # Project Mapper 0.5.0
 
 Java, Kotlin and C# use optional grammars in requirements-languages.txt. Import edges are local package and namespace hints.

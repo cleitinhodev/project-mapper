@@ -35,3 +35,19 @@ class LanguageTests(unittest.TestCase):
     def test_kotlin(self):
         self.check("Cart.kt", "package shop\nclass Cart {\n fun pay():Int = 2\n}", "Cart.pay",
                    "Use.kt", "import shop.Cart\nfun f() = Cart().pay()")
+
+    def test_c(self):
+        self.check("cost.h", "static int cost(void){return 2;}", "cost", "main.c",
+                   '#include "cost.h"\nint main(){return cost();}')
+
+    def test_cpp(self):
+        self.check("cart.hpp", "class Cart {public: int pay(){return 1;} };", "Cart.pay",
+                   "use.cpp", '#include "cart.hpp"\nint f(Cart c){return c.pay();}')
+
+    def test_rust(self):
+        self.check("cart.rs", "pub fn cost() -> i32 {2}", "cost",
+                   "main.rs", "mod cart; fn main(){cart::cost();}")
+
+    def test_go(self):
+        self.check("shop/cart.go", "package shop\nfunc Cost() int {return 2}", "Cost",
+                   "main.go", 'package main\nimport "demo/shop"\nfunc main(){shop.Cost()}')
