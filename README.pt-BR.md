@@ -4,6 +4,34 @@
 
 Quer corrigir o preço de uma loja sem enviar todo o código para uma IA? O Project Mapper localiza a função, mostra o trecho exato e indica quais arquivos podem depender dela. Funciona offline. Ele lê a estrutura do código Python sem importar os módulos analisados.
 
+## Novidades da 0.2.0
+
+Agora você pode navegar também por JavaScript, TypeScript, JSX e TSX. O modo Python continua sem pacotes externos. Para analisar projetos web, abra a pasta do ZIP extraído e instale uma vez os analisadores opcionais no mesmo ambiente Python que usará para rodar o Mapper.
+
+```sh
+python -m pip install -r requirements-web.txt
+python -m project_mapper impact examples/web pricing.ts
+python -m project_mapper read examples/web pricing.ts:total --format text
+```
+
+A função total soma os preços. Se ela mudar, confira primeiro Cart.tsx, depois o arquivo index.js que reexporta o componente e, por último, a tela App.jsx. A ferramenta encontra esse caminho sem instalar as dependências da loja ou executar seu código.
+
+Use `--language python` ou `--language web` para restringir a busca. Por padrão, os dois grupos entram na análise. Se aparecer MissingWebParser, a análise está incompleta. Instale os pacotes acima antes de confiar no resultado. Imports com aliases de configuração e caminhos calculados podem ficar de fora.
+
+### Quatro consultas em uma leitura
+
+O comando batch aceita de 1 a 32 consultas em JSON pela entrada padrão. No PowerShell, use o exemplo abaixo.
+
+```powershell
+Get-Content -Raw examples/queries.json | python -m project_mapper batch examples/web
+```
+
+No Bash ou cmd, rode `python -m project_mapper batch examples/web < examples/queries.json`. O resultado inclui o resumo, a localização da função, o código e os arquivos que podem ser afetados. Cada resposta pode trazer seu próprio erro.
+
+### Histórico de versões
+
+Cada nova versão é desenvolvida em uma branch como `release/v0.2.0`. A tag `v0.2.0` marca o código publicado. Para consultar a versão anterior em outra pasta sem alterar sua cópia de trabalho, use `git worktree add --detach ../mapper-0.1.1 v0.1.1` em um clone com as tags disponíveis.
+
 ## Primeiro teste em dois minutos
 
 Use Python 3.10 ou superior. Se estiver trabalhando dentro de um repositório Git, instale também o Git. Baixe o ZIP completo, extraia e abra o terminal na pasta deste README. No Windows, se necessário, troque `python` por `py -3`.
@@ -17,7 +45,7 @@ python -m project_mapper impact examples/shop pricing.py
 
 A loja fictícia tem três arquivos e cinco símbolos. A busca encontra a função total em pricing.py. O terceiro comando mostra as linhas 4 e 5. O último indica que cart.py importa o cálculo diretamente e que app.py depende dele por meio do carrinho. Se mudar o arredondamento, vale testar o fechamento da compra nos dois lugares.
 
-Para usar em outro projeto, substitua examples/shop pelo caminho da pasta, entre aspas se houver espaços. Para usar só o arquivo portátil da release, rode `python project-mapper-0.1.1.pyz summary "CAMINHO_DA_PASTA"`.
+Para usar em outro projeto, substitua examples/shop pelo caminho da pasta, entre aspas se houver espaços. Para usar só o arquivo portátil da release, rode `python project-mapper-0.2.0.pyz summary "CAMINHO_DA_PASTA"`.
 
 | Comando | Quando usar |
 |---|---|

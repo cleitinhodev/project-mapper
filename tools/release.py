@@ -15,6 +15,8 @@ README.md README.pt-BR.md LICENSE AGENTS.md tool.json CHANGELOG.md
 docs/cli.md docs/response.schema.json tools/release.py tools/measure.py
 tests/test_mapper.py examples/shop/app.py examples/shop/cart.py examples/shop/pricing.py
 project_mapper/__main__.py project_mapper/__init__.py project_mapper/cli.py
+project_mapper/web.py requirements-web.txt tests/test_web.py examples/queries.json
+examples/web/pricing.ts examples/web/Cart.tsx examples/web/index.js examples/web/App.jsx
 """.split()
 
 

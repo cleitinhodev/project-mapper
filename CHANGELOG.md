@@ -1,3 +1,11 @@
+# Project Mapper 0.2.0
+
+Navigate JS, JSX, TS and TSX with optional Tree-sitter grammars. Run up to 32 queries against one in-memory index with batch. Python-only analysis still uses the standard library. Install web support with `python -m pip install -r requirements-web.txt` from the complete ZIP. See examples/web and examples/queries.json.
+
+A versão 0.2.0 adiciona análise de projetos web e consultas em lote. O ZIP inclui os exemplos, os 26 testes, o guia em português e a lista de dependências opcionais. A branch desta versão é release/v0.2.0.
+
+## Previous releases
+
 # Project Mapper 0.1.1
 
 Fix directory detection on Windows with Python 3.10 and 3.11. Use this release in place of 0.1.0 on those interpreters.

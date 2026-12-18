@@ -1,4 +1,4 @@
-"""Read-only Python source index. Never import target modules."""
+"""Read-only Python and JS/TS source index. Never import target modules."""
 import argparse
 import ast
 import io
@@ -10,12 +10,12 @@ import sys
 import tokenize
 from collections import defaultdict
 
-from . import __version__
+from . import __version__, web
 
 SKIP = {"venv", "env", "__pycache__", "node_modules", "build", "dist",
         "site-packages", "vendor", "secrets", "credentials", "local_settings"}
 MAX_FILE = 2_000_000
-COMMANDS = "scan tree find read refs deps impact summary stats diff".split()
+COMMANDS = "scan tree find read refs deps impact summary stats diff batch".split()
 
 
 def candidates(root, warnings):
@@ -30,7 +30,7 @@ def candidates(root, warnings):
                          and not (folder / d / ".git").exists())
         for name in sorted(names):
             path = folder / name
-            if (name.endswith(".py") and not name.startswith(".")
+            if (name.endswith((".py", *web.EXTENSIONS)) and not name.startswith(".")
                     and path.stem.lower() not in SKIP and not path.is_symlink()
                     and path.is_file()):
                 paths.append(path.relative_to(root).as_posix())
@@ -113,22 +113,34 @@ class Visitor(ast.NodeVisitor):
 
 
 class Index:
-    def __init__(self, root):
+    def __init__(self, root, language="all"):
         self.warnings = []
         self.symbols = []
         self.refs = defaultdict(list)
         self.edges = defaultdict(set)
         self.sources = {}
+        web_imports = {}
         modules = defaultdict(set)
         imports = {}
         if not root.is_dir():
             raise ValueError("invalid_root")
         for name in candidates(root, self.warnings):
+            python = name.endswith(".py")
+            if language != "all" and python != (language == "python"):
+                continue
             try:
                 with (root / name).open("rb") as stream:
                     data = stream.read(MAX_FILE + 1)
                 if len(data) > MAX_FILE:
                     self.warnings.append(dict(path=name, reason="too_large"))
+                    continue
+                if not python:
+                    source = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+                    symbols, refs, web_imports[name] = web.analyze(name, source)
+                    self.sources[name] = source
+                    self.symbols.extend(symbols)
+                    for token, line in sorted(refs):
+                        self.refs[token].append(dict(path=name, line=line))
                     continue
                 encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
                 source = data.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
@@ -136,7 +148,7 @@ class Index:
                 module = parts[:-1] if parts[-1] == "__init__" else parts
                 visit = Visitor(name, parts[:-1])
                 visit.visit(ast.parse(source))
-            except (SyntaxError, UnicodeError, LookupError, OSError, RecursionError, ValueError) as exc:
+            except (web.MissingWebParser, SyntaxError, UnicodeError, LookupError, OSError, RecursionError, ValueError) as exc:
                 self.warnings.append(dict(path=name, reason=type(exc).__name__))
                 continue
             self.sources[name] = source
@@ -147,6 +159,11 @@ class Index:
             for token, line in sorted(visit.refs):
                 self.refs[token].append(dict(path=name, line=line))
             imports[name] = visit.imports
+        for name, targets in web_imports.items():
+            for spec in sorted(targets):
+                dep = web.resolve(name, spec, self.sources)
+                if dep and dep != name:
+                    self.edges[name].add(dep)
         for name, targets in imports.items():
             for target in targets:
                 while target:
@@ -205,12 +222,36 @@ def compare(before, after):
             for p, n, k in sorted(items)]
 
 
+def batch(index, stream, limit, offset):
+    """One JSON array of queries, one index, independent per-query errors."""
+    requests = json.load(stream)
+    if not isinstance(requests, list) or not 1 <= len(requests) <= 32:
+        raise ValueError("invalid_batch")
+    results = []
+    for item in requests:
+        if (not isinstance(item, list) or not 1 <= len(item) <= 2
+                or not all(isinstance(arg, str) and arg for arg in item)
+                or item[0] not in COMMANDS or item[0] in ("batch", "diff")
+                or (len(item) == 2) != (item[0] in ("find", "read", "refs", "impact"))):
+            raise ValueError("invalid_batch")
+        row = dict(command=item[0], rows=[])
+        try:
+            rows = index.query(item[0], item[1] if len(item) == 2 else None)
+            end = offset + limit
+            row.update(rows=rows[offset:end], total=len(rows), next_offset=end if end < len(rows) else None)
+        except ValueError as exc:
+            row["error"] = str(exc)
+        results.append(row)
+    return results
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="pmap-ai", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("command", choices=COMMANDS)
-    parser.add_argument("root", type=Path, help="Python project directory")
+    parser.add_argument("root", type=Path, help="project directory")
     parser.add_argument("query", nargs="?", help="name, path:qualified.name, path or second root")
+    parser.add_argument("--language", choices=["all", "python", "web"], default="all")
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--format", choices=["json", "text"], default="json")
@@ -222,17 +263,21 @@ def main(argv=None):
             raise ValueError("invalid_query")
         if args.limit < 1 or args.offset < 0:
             raise ValueError("invalid_page")
-        index = Index(args.root.resolve())
+        index = Index(args.root.resolve(), args.language)
         result["warnings"] = index.warnings
-        if cmd == "diff":
-            other = Index(Path(q).resolve())
+        if cmd == "batch":
+            rows = batch(index, sys.stdin, args.limit, args.offset)
+            result.update(total=len(rows), rows=rows, next_offset=None)
+        elif cmd == "diff":
+            other = Index(Path(q).resolve(), args.language)
             result["warnings"].extend(dict(w, side="after") for w in other.warnings)
             rows = compare(index, other)
         else:
             rows = index.query(cmd, q)
-        end = args.offset + args.limit
-        result.update(total=len(rows), rows=rows[args.offset:end],
-                      next_offset=end if end < len(rows) else None)
+        if cmd != "batch":
+            end = args.offset + args.limit
+            result.update(total=len(rows), rows=rows[args.offset:end],
+                          next_offset=end if end < len(rows) else None)
     except (ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         result["error"] = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
     if args.format == "json":
