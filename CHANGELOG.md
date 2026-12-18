@@ -1,3 +1,9 @@
+# Project Mapper 0.5.0
+
+Java, Kotlin and C# use optional grammars in requirements-languages.txt. Import edges are local package and namespace hints.
+
+Java, Kotlin e C# usam as gramáticas opcionais de requirements-languages.txt. A análise estima dependências locais por pacote ou namespace.
+
 # Project Mapper 0.4.0
 
 Try context examples/shop cart --max-bytes 1000 for ranked read targets. Budget covers compact JSON rows only.

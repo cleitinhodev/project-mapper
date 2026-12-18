@@ -1,0 +1,4 @@
+-r requirements-web.txt
+tree-sitter-java==0.23.5
+tree-sitter-kotlin==1.1.0
+tree-sitter-c-sharp==0.25.0

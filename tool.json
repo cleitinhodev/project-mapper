@@ -1,6 +1,6 @@
 {
   "name": "project-mapper",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "runtime": "Python >=3.10, git executable for Git worktrees",
   "description": "Navigate Python and JS/TS definitions and local import graphs.",
   "argv": [
@@ -10,7 +10,7 @@
   ],
   "portable_argv": [
     "python",
-    "project-mapper-0.4.0.pyz"
+    "project-mapper-0.5.0.pyz"
   ],
   "requires_network": false,
   "writes_target": false,
@@ -83,7 +83,10 @@
   "languages": [
     "all",
     "python",
-    "web"
+    "web",
+    "csharp",
+    "java",
+    "kotlin"
   ],
   "batch_stdin": [
     [
@@ -97,5 +100,6 @@
   "options": {
     "--cache-dir": "external private directory",
     "--max-bytes": "context rows JSON only"
-  }
+  },
+  "optional_language_requirements": "requirements-languages.txt"
 }

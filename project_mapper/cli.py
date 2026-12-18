@@ -1,4 +1,4 @@
-"""Read-only Python and JS/TS source index. Never import target modules."""
+"""Read-only multi-language source index. Never import target modules."""
 import argparse
 import ast
 import io
@@ -12,7 +12,7 @@ from .cache import Cache
 import tokenize
 from collections import defaultdict
 
-from . import __version__, web
+from . import __version__, web, languages
 
 SKIP = {"venv", "env", "__pycache__", "node_modules", "build", "dist",
         "site-packages", "vendor", "secrets", "credentials", "local_settings"}
@@ -32,7 +32,7 @@ def candidates(root, warnings):
                          and not (folder / d / ".git").exists())
         for name in sorted(names):
             path = folder / name
-            if (name.endswith((".py", *web.EXTENSIONS)) and not name.startswith(".")
+            if (name.endswith((".py", *web.EXTENSIONS, *languages.SUFFIX)) and not name.startswith(".")
                     and path.stem.lower() not in SKIP and not path.is_symlink()
                     and path.is_file()):
                 paths.append(path.relative_to(root).as_posix())
@@ -119,11 +119,13 @@ def parse_file(name, source, language):
         visit = Visitor(name, name[:-3].split("/")[:-1])
         visit.visit(ast.parse(source))
         return visit.symbols, visit.refs, visit.imports
-    return web.analyze(name, source)
+    if language == "web":
+        return web.analyze(name, source)
+    return languages.analyze(language, source, name)
 
 
 def file_language(name):
-    return "python" if name.endswith(".py") else "web"
+    return languages.SUFFIX.get(Path(name).suffix, "python" if name.endswith(".py") else "web")
 
 
 class Index:
@@ -147,6 +149,7 @@ class Index:
 
     def build(self, root, language, cache):
         web_imports = {}
+        extra_imports = {}
         modules = defaultdict(set)
         imports = {}
         for name in candidates(root, self.warnings):
@@ -166,7 +169,7 @@ class Index:
                 def parse():
                     return parse_file(name, source, lang)
                 symbols, refs, targets = cache.load(name, data, parse) if cache else parse()
-            except (web.MissingWebParser, SyntaxError, UnicodeError, LookupError, OSError, RecursionError, ValueError) as exc:
+            except (languages.MissingLanguageParser, web.MissingWebParser, SyntaxError, UnicodeError, LookupError, OSError, RecursionError, ValueError) as exc:
                 self.warnings.append(dict(path=name, reason=type(exc).__name__))
                 continue
             self.sources[name] = source
@@ -180,8 +183,11 @@ class Index:
                 if module[:1] == ["src"]:
                     modules[".".join(module[1:])].add(name)
                 imports[name] = targets
-            else:
+            elif lang == "web":
                 web_imports[name] = targets
+            else:
+                extra_imports[name] = targets
+        languages.connect(extra_imports, self.edges, self.symbols)
         for name, targets in web_imports.items():
             for spec in sorted(targets):
                 dep = web.resolve(name, spec, self.sources)
@@ -292,7 +298,7 @@ def main(argv=None):
     parser.add_argument("command", choices=COMMANDS)
     parser.add_argument("root", type=Path, help="project directory")
     parser.add_argument("query", nargs="?", help="name, path:qualified.name, path or second root")
-    parser.add_argument("--language", choices=["all", "python", "web"], default="all")
+    parser.add_argument("--language", choices=["all", "python", "web", *sorted(set(languages.SUFFIX.values()))], default="all")
     parser.add_argument("--cache-dir", type=Path)
     parser.add_argument("--max-bytes", type=int, help="context rows JSON budget")
     parser.add_argument("--limit", type=int, default=50)
