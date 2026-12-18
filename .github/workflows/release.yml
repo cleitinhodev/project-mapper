@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install -r requirements-languages.txt
+      - run: python -m pip install -r requirements-languages.txt -r requirements-mcp.txt
       - run: python -m project_mapper read examples/web pricing.ts:total
       - run: python tools/release.py
       - run: cd dist && sha256sum -c SHA256SUMS

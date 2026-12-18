@@ -1,3 +1,9 @@
+# Project Mapper 0.8.0
+
+Use serve ROOT for a read-only MCP stdio server after installing requirements-mcp.txt. The navigate tool cannot change the root or access notes.
+
+O comando serve PASTA abre um servidor MCP local por stdio após instalar requirements-mcp.txt. A ferramenta navigate não lê notas nem altera a pasta raiz.
+
 # Project Mapper 0.7.0
 
 Explicit notes outside the project. Use remember ROOT KEY --memory-dir DIR with stdin, recall ROOT [KEY] or forget ROOT KEY with the same option. No secrets.

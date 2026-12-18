@@ -294,7 +294,12 @@ def batch(index, stream, limit, offset):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="pmap-ai", description=__doc__)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["serve"]:
+        from .server import serve
+        return serve(argv[1:])
+    parser = argparse.ArgumentParser(prog="pmap-ai", description=__doc__,
+                                     epilog="Optional MCP server: serve ROOT")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("command", choices=COMMANDS + ["remember", "recall", "forget"])
     parser.add_argument("--memory-dir", type=Path)

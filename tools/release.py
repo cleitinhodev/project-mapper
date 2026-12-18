@@ -22,6 +22,7 @@ tests/test_context.py
 project_mapper/languages.py requirements-languages.txt tests/test_languages.py
 
 project_mapper/memory.py tests/test_memory.py
+project_mapper/server.py requirements-mcp.txt tests/test_mcp.py
 """.split()
 
 
