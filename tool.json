@@ -1,6 +1,6 @@
 {
   "name": "project-mapper",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "runtime": "Python >=3.10, git executable for Git worktrees",
   "description": "Navigate Python and JS/TS definitions and local import graphs.",
   "argv": [
@@ -10,7 +10,7 @@
   ],
   "portable_argv": [
     "python",
-    "project-mapper-0.6.0.pyz"
+    "project-mapper-0.7.0.pyz"
   ],
   "requires_network": false,
   "writes_target": false,
@@ -67,6 +67,24 @@
     "context": [
       "ROOT",
       "TERMS"
+    ],
+    "remember": [
+      "ROOT",
+      "KEY",
+      "--memory-dir",
+      "EXTERNAL_DIR"
+    ],
+    "recall": [
+      "ROOT",
+      "[KEY]",
+      "--memory-dir",
+      "EXTERNAL_DIR"
+    ],
+    "forget": [
+      "ROOT",
+      "KEY",
+      "--memory-dir",
+      "EXTERNAL_DIR"
     ]
   },
   "pagination": {
@@ -105,5 +123,6 @@
     "--cache-dir": "external private directory",
     "--max-bytes": "context rows JSON only"
   },
-  "optional_language_requirements": "requirements-languages.txt"
+  "optional_language_requirements": "requirements-languages.txt",
+  "memory": "Local plaintext, explicit opt-in. remember takes note text on stdin."
 }

@@ -1,5 +1,7 @@
 # Project Mapper
 
+Explicit notes outside the project. Use remember ROOT KEY --memory-dir DIR with stdin, recall ROOT [KEY] or forget ROOT KEY with the same option. No secrets.
+
 Added C, C++, Rust and Go. Resolve quoted local includes, Rust mod files and Go package directory suffixes.
 
 Java, Kotlin and C# use optional grammars in requirements-languages.txt. Import edges are local package and namespace hints.
@@ -54,7 +56,7 @@ The first command should report three files and five symbols. The third returns 
 
 ## Downloads and checks
 
-Choose the **ZIP** for source, tests, examples and documentation. Choose the **PYZ** for a single-file CLI. Run `python project-mapper-0.6.0.pyz summary /path/to/project` from outside the target. Compare the download's SHA-256 with the corresponding line of SHA256SUMS. Use `sha256sum FILE` on Linux or `Get-FileHash FILE` in PowerShell.
+Choose the **ZIP** for source, tests, examples and documentation. Choose the **PYZ** for a single-file CLI. Run `python project-mapper-0.7.0.pyz summary /path/to/project` from outside the target. Compare the download's SHA-256 with the corresponding line of SHA256SUMS. Use `sha256sum FILE` on Linux or `Get-FileHash FILE` in PowerShell.
 
 ```sh
 python -m unittest discover -s tests -v

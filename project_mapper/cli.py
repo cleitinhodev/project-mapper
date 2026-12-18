@@ -9,6 +9,7 @@ import subprocess
 import sys
 import sqlite3
 from .cache import Cache
+from .memory import notes
 import tokenize
 from collections import defaultdict
 
@@ -295,7 +296,8 @@ def batch(index, stream, limit, offset):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="pmap-ai", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument("command", choices=COMMANDS)
+    parser.add_argument("command", choices=COMMANDS + ["remember", "recall", "forget"])
+    parser.add_argument("--memory-dir", type=Path)
     parser.add_argument("root", type=Path, help="project directory")
     parser.add_argument("query", nargs="?", help="name, path:qualified.name, path or second root")
     parser.add_argument("--language", choices=["all", "python", "web", *sorted(set(languages.SUFFIX.values()))], default="all")
@@ -308,39 +310,46 @@ def main(argv=None):
     cmd, q = args.command, args.query
     result = dict(schema=1, version=__version__, command=cmd, rows=[], warnings=[])
     try:
-        if (cmd in ("context", "find", "read", "refs", "impact", "diff")) != bool(q):
-            raise ValueError("invalid_query")
-        if args.limit < 1 or args.offset < 0:
+        if not 0 < args.limit <= 1000000 or not 0 <= args.offset < 2**63:
             raise ValueError("invalid_page")
-        if args.max_bytes is not None and (cmd != "context" or args.max_bytes < 2):
-            raise ValueError("invalid_budget")
-        index = Index(args.root.resolve(), args.language, args.cache_dir)
-        result["warnings"] = index.warnings
-        if index.cache_stats:
-            result["cache"] = index.cache_stats
-        if cmd == "batch":
-            rows = batch(index, sys.stdin, args.limit, args.offset)
-            result.update(total=len(rows), rows=rows, next_offset=None)
-        elif cmd == "diff":
-            other = Index(Path(q).resolve(), args.language, args.cache_dir)
-            result["warnings"].extend(dict(w, side="after") for w in other.warnings)
-            rows = compare(index, other)
-        else:
-            rows = index.query(cmd, q)
-        if cmd != "batch":
+        if cmd in ("remember", "recall", "forget"):
+            rows, total = notes(args.root.resolve(), args.memory_dir, cmd, q, args.limit, args.offset)
             end = args.offset + args.limit
-            if args.max_bytes:
-                size = 2
-                end = args.offset
-                for row in rows[args.offset:args.offset + args.limit]:
-                    size += len(json.dumps(row, separators=(",", ":"))) + int(end > args.offset)
-                    if size > args.max_bytes:
-                        if end == args.offset:
-                            raise ValueError("budget_too_small")
-                        break
-                    end += 1
-            result.update(total=len(rows), rows=rows[args.offset:end],
-                          next_offset=end if end < len(rows) else None)
+            result.update(rows=rows, total=total, next_offset=end if end < total else None)
+        else:
+            if (cmd in ("context", "find", "read", "refs", "impact", "diff")) != bool(q):
+                raise ValueError("invalid_query")
+            if args.limit < 1 or args.offset < 0:
+                raise ValueError("invalid_page")
+            if args.max_bytes is not None and (cmd != "context" or args.max_bytes < 2):
+                raise ValueError("invalid_budget")
+            index = Index(args.root.resolve(), args.language, args.cache_dir)
+            result["warnings"] = index.warnings
+            if index.cache_stats:
+                result["cache"] = index.cache_stats
+            if cmd == "batch":
+                rows = batch(index, sys.stdin, args.limit, args.offset)
+                result.update(total=len(rows), rows=rows, next_offset=None)
+            elif cmd == "diff":
+                other = Index(Path(q).resolve(), args.language, args.cache_dir)
+                result["warnings"].extend(dict(w, side="after") for w in other.warnings)
+                rows = compare(index, other)
+            else:
+                rows = index.query(cmd, q)
+            if cmd != "batch":
+                end = args.offset + args.limit
+                if args.max_bytes:
+                    size = 2
+                    end = args.offset
+                    for row in rows[args.offset:args.offset + args.limit]:
+                        size += len(json.dumps(row, separators=(",", ":"))) + int(end > args.offset)
+                        if size > args.max_bytes:
+                            if end == args.offset:
+                                raise ValueError("budget_too_small")
+                            break
+                        end += 1
+                result.update(total=len(rows), rows=rows[args.offset:end],
+                              next_offset=end if end < len(rows) else None)
     except (sqlite3.Error, ValueError, OSError, RuntimeError, subprocess.TimeoutExpired) as exc:
         result["error"] = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
     if args.format == "json":

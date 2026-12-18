@@ -1,3 +1,9 @@
+# Project Mapper 0.7.0
+
+Explicit notes outside the project. Use remember ROOT KEY --memory-dir DIR with stdin, recall ROOT [KEY] or forget ROOT KEY with the same option. No secrets.
+
+Notas locais em texto simples ficam fora do projeto. Use remember, recall e forget com --memory-dir. Não armazene segredos.
+
 # Project Mapper 0.6.0
 
 Added C, C++, Rust and Go. Resolve quoted local includes, Rust mod files and Go package directory suffixes.
